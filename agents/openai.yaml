@@ -1,0 +1,4 @@
+interface:
+  display_name: "从愿望到交付"
+  short_description: "判断是否值得开发，按需调研与提出创意，分阶段试用、查看进度和恢复版本"
+  default_prompt: "请用 $wish-to-delivery 理清我的愿望，判断合适的解决路径，按需给出创意和参考，再按我的要求验证、展示进度和交付。"
