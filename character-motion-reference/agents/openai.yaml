@@ -1,0 +1,4 @@
+interface:
+  display_name: "3D 角色与动作参考"
+  short_description: "从一句想法开始，用提问和样图补全角色设定，按需追加或修改动作参考"
+  default_prompt: "请用 $character-motion-reference 帮我设计一位 3D 角色，先问清影响设计的选择，已有的设定直接沿用。"
