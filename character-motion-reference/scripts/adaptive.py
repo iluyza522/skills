@@ -495,6 +495,11 @@ def workflow(result, opts):
         focus.append(dict(id=p['id'],ranges=ranges,samples=count,estimated=p['estimated'],
                           review_limits=bool(p['warnings'] or not detection['sufficient'])))
     steps = []
+    planned = [view for group in result['render'] for view in group]
+    if planned == ['M01']:
+        steps.append('只出独立人物概念图 M01，展示实图并等待用户明确确认这一版，未确认不分解动作')
+    elif planned:
+        steps.append('先核对造型。新角色停在独立概念图 M01，用户明确确认后再分解动作。已确认角色沿用原图')
     if result['reused']:
         steps.append('复用已核对项')
     if result['check_existing_inputs']:
@@ -507,8 +512,11 @@ def workflow(result, opts):
                 steps.append('补齐事件之间的检查空档')
             steps.append('先接上前后动势，再定制动与传力' if local else '先定整段来势、扫迹、制动与去向')
         steps.append('锁定未改部分，核对所选姿势' if scope=='selection' else '先试决定性姿势与相邻动作')
-    if result['render']:
-        steps.append('按所选范围制作短样' if scope=='preview' else '只制作队列中的画面')
+    if planned and planned != ['M01']:
+        # One canvas can contain several views or a three-pose study.
+        if len(planned) > 1 or any(v.startswith(('J', 'A')) for v in planned):
+            steps.append('批量前核对试摆中的骨骼关节、支撑与武器握持。未通过或看不清时先修正复查')
+        steps.append('检查通过后按范围制作短样' if scope=='preview' else '只制作已获授权且通过适用检查的画面')
     if focus:
         steps.append('复查所选姿势及前后衔接' if local else '按全招检查区间复核')
     if result['layout_only']:

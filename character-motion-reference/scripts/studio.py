@@ -7,7 +7,7 @@ from pathlib import Path
 import sys
 
 sys.dont_write_bytecode = True
-from resume import assess, local_file, strings
+from resume import assess, image_kind, local_file, strings
 import pose_check
 import track_check
 
@@ -37,13 +37,8 @@ def source(root, item):
 
 def art(path):
     data = path.read_bytes()
-    if data.startswith(b'\x89PNG\r\n\x1a\n'):
-        mime = 'png'
-    elif data.startswith(b'\xff\xd8\xff'):
-        mime = 'jpeg'
-    elif data[:4] == b'RIFF' and data[8:12] == b'WEBP':
-        mime = 'webp'
-    else:
+    mime = image_kind(data)
+    if not mime:
         raise ValueError(f'{path.name} 仅支持 PNG、JPEG 或 WebP')
     return 'data:image/' + mime + ';base64,' + base64.b64encode(data).decode('ascii')
 

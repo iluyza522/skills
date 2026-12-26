@@ -11,6 +11,51 @@ import sys
 STATES = {"todo", "running", "review", "approved", "delegated", "done", "retry", "unknown"}
 LABELS = dict(ready="可继续", reusable="可复用", blocked="待前置", review="待选择",
               verify="待核实", outdated="待复查")
+PREREQUISITE = {"concept": None, "preflight": "concept", "batch": "preflight"}
+EMPTY_FILE = hashlib.sha256(b"").hexdigest()
+
+
+def image_kind(data):
+    """Identify the image formats supported by the review board."""
+    if data.startswith(b'\x89PNG\r\n\x1a\n'):
+        return 'png'
+    if data.startswith(b'\xff\xd8\xff'):
+        return 'jpeg'
+    if data[:4] == b'RIFF' and data[8:12] == b'WEBP':
+        return 'webp'
+    return None
+
+
+def recorded(value):
+    return isinstance(value, str) and bool(value.strip())
+
+
+def check_motion_stage(task, inputs, seen, images):
+    """Validate recorded decisions, never infer approval or anatomy from a file."""
+    stage = task["motionStage"]
+    if not seen:
+        return "verify", "缺少可展示的概念图" if stage == "concept" else "缺少试摆或检查记录"
+    if stage == "concept":
+        if not seen.keys() <= images:
+            return "verify", "请核实可展示的 PNG、JPEG 或 WebP 概念图"
+        if task["state"] != "approved" or not recorded(task.get("confirmation")):
+            return "review", "展示当前概念图，等用户明确确认这一版"
+        if len(seen) != 1:
+            return "review", "每个角色只登记用户选定的那一张原图"
+    if not task.get("fingerprint"):
+        return "verify", "缺少校验记录，先核实原件"
+    if stage == "concept":
+        return "reusable", "已记录用户对当前造型的确认，原图一致"
+    if EMPTY_FILE in seen.values() or set(inputs.values()).intersection(seen.values()):
+        return "verify", "须另附本次试摆或检查记录，不能用空文件或造型图副本"
+    if task["state"] != "done" or not recorded(task.get("basis")):
+        return "verify", "需记录本次试摆、检查结论和依据"
+    if task.get("joints") != "pass":
+        return "verify", "骨骼关节尚未通过，修正或补证后复查"
+    grip = task.get("requiresGrip")
+    if type(grip) is not bool or task.get("grip") != ("pass" if grip else "n/a"):
+        return "verify", "核实是否持械或抓握，适用时须通过握持检查"
+    return "reusable", "关节检查通过，" + ("握持检查通过" if grip else "握持不适用")
 
 
 def strings(values, key):
@@ -43,7 +88,7 @@ def local_file(root, name):
     return path
 
 
-def digest(root, name):
+def digest(root, name, images=None):
     path = local_file(root, name)
     if path is None:
         return None
@@ -51,6 +96,11 @@ def digest(root, name):
         raise ValueError(f"需要普通文件：{name}")
     h = hashlib.sha256()
     with path.open("rb") as stream:
+        if images is not None:
+            header = stream.read(12)
+            h.update(header)
+            if image_kind(header):
+                images.add(name)
         for block in iter(lambda: stream.read(1024 * 1024), b""):
             h.update(block)
     return h.hexdigest()
@@ -72,6 +122,9 @@ def assess(project, root, changed=()):
         if (not isinstance(t.get("state"), str) or t["state"] not in STATES
                 or not isinstance(t.get("gate", False), bool)):
             raise ValueError(f"{k} 的 state 或 gate 无效")
+        if "motionStage" in t and (not isinstance(t["motionStage"], str)
+                                   or t["motionStage"] not in PREREQUISITE):
+            raise ValueError(f"{k} 的 motionStage 应为 concept、preflight 或 batch")
         tasks[k] = t
         deps[k] = strings(t.get("depends", []), k + ".depends")
     changed = set(changed) | set(strings(project.get("changed", []), "changed"))
@@ -84,7 +137,7 @@ def assess(project, root, changed=()):
         raise ValueError("依赖环：" + " → ".join(e.args[1])) from e
 
     result = {s: [] for s in LABELS}
-    fingerprints, states, hashes, affected = {}, {}, {}, set()
+    fingerprints, states, hashes, affected, images = {}, {}, {}, set(), set()
     for k in order:
         t = tasks[k]
         state = t["state"]
@@ -96,19 +149,28 @@ def assess(project, root, changed=()):
         for f in files:
             if f not in hashes:
                 try:
-                    hashes[f] = digest(root, f)
+                    hashes[f] = digest(root, f, images)
                 except OSError as e:
                     raise ValueError(f"无法核实 {f}：{e}") from e
-        seen = fingerprints[k] = {f: hashes[f] for f in files if hashes[f] is not None}
+        seen = {f: hashes[f] for f in files if hashes[f] is not None}
         waiting = [d for d in deps[k] if states[d][0] != "reusable"]
+        stage = t.get("motionStage")
+        required = PREREQUISITE.get(stage)
+        upstream = [d for d in deps[k] if required and tasks[d].get("motionStage") == required]
+        # Bind evidence to the selected artwork and finished batches to that
+        # evidence. Only this stage's own files count as work already done.
+        inputs = {f: h for d in upstream for f, h in fingerprints[d].items()}
+        current = fingerprints[k] = {**inputs, **seen} if seen else {}
         missing = [f for f in files if f not in seen]
-        if k in changed or any(d in affected for d in deps[k]) or (saved and saved != seen):
+        if k in changed or any(d in affected for d in deps[k]) or (saved and saved != current):
             affected.add(k)
         if state in {"unknown", "running"}:
             status = "verify", "进行中或结果未明，先核对执行记录，勿重复提交"
+        elif required and not upstream:
+            status = "blocked", "缺少直接依赖的" + ("造型确认" if required == "concept" else "出图前检查")
         elif missing and state not in {"todo", "retry"}:
             status = "verify", "缺少文件 " + "、".join(missing)
-        elif saved and saved != seen:
+        elif saved and saved != current:
             status = "verify", "文件清单或内容已变，核对后重新验收"
         elif k in affected and state not in {"todo", "retry"}:
             status = "outdated", "要求或上游成果变化，复查本项"
@@ -116,6 +178,10 @@ def assess(project, root, changed=()):
             status = "blocked", "等待 " + "、".join(waiting)
         elif state in {"todo", "retry"}:
             status = ("verify", "发现已有文件，核对后再安排") if seen else ("ready", "仅在本次范围内继续")
+        elif stage in {"concept", "preflight"}:
+            status = check_motion_stage(t, inputs, seen, images)
+        elif stage == "batch" and state == "delegated":
+            status = "verify", "代选不能代替实际制作与验收"
         elif state == "review" or (t.get("gate") and state == "done"):
             status = ("review", "展示后等用户选择") if seen else ("verify", "缺少可展示的样例")
         elif state == "delegated" and t.get("gate") and not files:

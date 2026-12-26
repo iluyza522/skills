@@ -18,8 +18,9 @@
     {"id":"coat-02","title":"长披风","group":"披肩试样","kind":"look","version":"02","file":"art/long.png","note":"看衣摆在背部的轮廓。"}
   ],
   "tasks": [
-    {"id":"coat","name":"披肩选择","gate":true,"state":"review","files":["art/short.png","art/long.png"]},
-    {"id":"turn","name":"转面图","state":"todo","depends":["coat"]}
+    {"id":"coat","name":"人物概念图选择","motionStage":"concept","state":"review","files":["art/short.png","art/long.png"]},
+    {"id":"check","name":"转面前检查","motionStage":"preflight","state":"todo","depends":["coat"],"requiresGrip":false},
+    {"id":"turn","name":"转面图","motionStage":"batch","state":"todo","depends":["check"]}
   ]
 }
 ~~~
@@ -30,7 +31,7 @@
 - 有可靠三维点时，可给同一片段分别接入 [姿势与轨迹测量](measure.md)。例如 `{"name":"试摆","fps":60,"file":"动作.json","poseChecks":["切入.json"],"trackChecks":["落地.json","支撑.json"]}`。两项都可省略，各自列出项目内不重复的设计文件相对路径。一份设计可覆盖多帧。
 - `poseChecks` 共用片段的 `referenceView`，未设置时沿用姿势设计中的 `camera` 角度对。`trackChecks` 无需镜头，设计须用米（`"unit":"m"`），所填 `fps` 须与片段相同，测速度时必填。帧号与片段对齐。每次构建都从同一份实际采样重算，缺帧或缺少可信坐标时保留待核项，不能用预演插值补证据。
 - 规则名称写成适合展示的动作目标，页面只带入名称、相关帧号和结果。袖口、台沿等额外标点可放进同一帧的 `p`，两种检查都能引用它们。页面不绘制这些额外点，设计依据、阈值和完整诊断留在项目内。助手负责设定条件、定位偏差和复查修正，不能把存在偏差的试摆当已通过的成品。
-- `tasks` 的状态、校验和变更传播见 [进度与依赖](resume.md)。文件失效时先查旧版和真实输出，别把临时替代图挂上旧编号。进度随重新构建刷新，没有后台服务。
+- `tasks` 的状态、校验和变更传播见[进度与依赖](resume.md)。新角色选择须以展示后的用户答复为准，单纯在离线页面点选不自动确认。批量制作前另登记相应的关节与握持检查。进度随重新构建刷新，没有后台服务。
 - 打开成品验证图片能解码、选择与版本相符、下载指向原件、播放有动作、移动端可用。页面支持并排、滑动对比、同步缩放、切换已收录版本和分部件选择。工作台只把意见整理成带编号的文字，不会自动发送。用户可直接在聊天里说，或复制文字、发回下载的意见。
 - 按 [视觉确认与迭代](dialogue.md) 处理实际反馈，将已选项写回角色记录和清单。保存里程碑版本时同时记录对应的输入、锁定项和结果路径。恢复或切换版本时保留稳定素材 ID，重建当前快照，不能伪称已经重画或通过验收。
 

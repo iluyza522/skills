@@ -5,7 +5,7 @@
 | 技能 | 用途 |
 | --- | --- |
 | [从愿望到交付 · `wish-to-delivery`](./wish-to-delivery/) | 从一句想法开始，澄清关键需求，编写 Spec，分阶段试用、验证和交付。支持项目看板和版本管理。 |
-| [角色建模与动作参考 · `character-motion-reference`](./character-motion-reference/) | v1.9.0 · 用样图确认造型，先设计整段动势、武器惯性和收势，再按需安排姿势、机位与检测。支持局部返修、追加动作和复用图集。 |
+| [角色建模与动作参考 · `character-motion-reference`](./character-motion-reference/) | v1.10.0 · 新角色先展示人物概念图，用户确认后再分解动作。批量出图前检查骨骼关节和武器握持。支持动势与惯性设计、局部返修、追加动作和图集续做。 |
 
 ## 使用示例
 
@@ -17,7 +17,9 @@
 
 **从新角色开始**
 
-> $character-motion-reference 我只想到一位会操控风的信使。先问我几个问题，帮我把造型和招牌动作想清楚，暂时别画。
+> $character-motion-reference 设计一位会操控风的信使，做一套后撤步拔刀斩分解图，看看效果。
+
+第一轮只展示人物概念图 M01，等你确认这一版。之后用选定造型试摆关键姿势，核对肩肘腕、下肢支撑、握柄手与控鞘手。检查通过后才展开整套，画在同一张图里的连续多格也要先查。已有定稿的角色可以直接沿用。
 
 **看完样图再补充**
 
@@ -31,6 +33,6 @@
 
 > $character-motion-reference 她用长柄锤砸空了，想顺势护住同伴。先给我看一小段，重点看锤头怎么收回来。
 
-只需描述想看到的效果。单图选最有表现力的一刻，整段会从发力推到收势或下一招。有三维采样时还能检查两拍之间的急转、急停和绕轴翻转。
+只需描述想看到的效果。只讨论或只要文字时不会自动出图。整段会从发力推到收势或下一招，有三维采样时还能检查两拍之间的急转、急停和绕轴翻转。
 
 [查看角色技能](./character-motion-reference/SKILL.md) · [动势与惯性](./character-motion-reference/references/continuity.md) · [长柄锤示例](./character-motion-reference/references/hammer.json)
