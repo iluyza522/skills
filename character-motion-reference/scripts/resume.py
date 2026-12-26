@@ -30,7 +30,7 @@ def recorded(value):
     return isinstance(value, str) and bool(value.strip())
 
 
-def check_motion_stage(task, inputs, seen, images):
+def check_motion_stage(task, inputs, seen, images, root, guides):
     """Validate recorded decisions, never infer approval or anatomy from a file."""
     stage = task["motionStage"]
     if not seen:
@@ -55,7 +55,36 @@ def check_motion_stage(task, inputs, seen, images):
     grip = task.get("requiresGrip")
     if type(grip) is not bool or task.get("grip") != ("pass" if grip else "n/a"):
         return "verify", "核实是否持械或抓握，适用时须通过握持检查"
+    if type(task.get("requires3D")) is not bool:
+        return "verify", "先按动作风险标明 requires3D，不能沿用未分类的旧检查"
+    if task["requires3D"] or "simulation" in task:
+        if not task["requires3D"] or task.get("continuity") != "pass":
+            return "verify", "三维模拟需复核过渡和接触，确认连续性后才可出图"
+        try:
+            from previs import read_guide
+            _, shots = read_guide(root, task, inputs, seen, images)
+            guides[task['id']] = [s['id'] for s in shots]
+        except (ValueError, KeyError, TypeError, OSError, AttributeError, ArithmeticError) as exc:
+            return "verify", "三维模拟或关键帧待核实，" + str(exc)
+        return "reusable", "三维模拟、关键帧及适用的关节和握持检查均已核实"
     return "reusable", "关节检查通过，" + ("握持检查通过" if grip else "握持不适用")
+
+
+def batch_problem(task, upstream, guides, inputs, seen, images):
+    if not task.get('requires3D') and not any(d in guides for d in upstream):
+        return None
+    if len(upstream) != 1 or upstream[0] not in guides:
+        return "blocked", "本批需直接依赖对应的三维模拟检查，每段预演分别出图"
+    available = guides[upstream[0]]
+    wanted = strings(task.get("shots", available), task["id"] + ".shots")
+    if not wanted or not set(wanted).issubset(available):
+        return "blocked", "所选编号缺少已检查的三维关键帧"
+    if task["state"] in {"done", "approved"}:
+        if not images.intersection(seen) or set(inputs.values()).intersection(seen.values()):
+            return "verify", "需实际动作成图，概念图与模拟关键帧不能充作成品"
+        if task.get("deliveredShots") != wanted or not recorded(task.get("comparison")):
+            return "verify", "核实交付编号及成图与原机位关键帧的对照结论"
+    return None
 
 
 def strings(values, key):
@@ -137,6 +166,7 @@ def assess(project, root, changed=()):
         raise ValueError("依赖环：" + " → ".join(e.args[1])) from e
 
     result = {s: [] for s in LABELS}
+    guides = {}
     fingerprints, states, hashes, affected, images = {}, {}, {}, set(), set()
     for k in order:
         t = tasks[k]
@@ -176,10 +206,12 @@ def assess(project, root, changed=()):
             status = "outdated", "要求或上游成果变化，复查本项"
         elif waiting:
             status = "blocked", "等待 " + "、".join(waiting)
+        elif stage == "batch" and (problem := batch_problem(t, upstream, guides, inputs, seen, images)):
+            status = problem
         elif state in {"todo", "retry"}:
             status = ("verify", "发现已有文件，核对后再安排") if seen else ("ready", "仅在本次范围内继续")
         elif stage in {"concept", "preflight"}:
-            status = check_motion_stage(t, inputs, seen, images)
+            status = check_motion_stage(t, inputs, seen, images, root, guides)
         elif stage == "batch" and state == "delegated":
             status = "verify", "代选不能代替实际制作与验收"
         elif state == "review" or (t.get("gate") and state == "done"):

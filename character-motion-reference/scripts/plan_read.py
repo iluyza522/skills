@@ -138,6 +138,8 @@ def event(plan, key):
     result = dict(id=code, name=action['name'], invariants=action.get('invariants', ''),
                   motion={k: v for k, v in motion.items() if k not in ('anchors', 'checks')},
                   event=dict(current, views=views), render=render, queue=queue)
+    if 'requires3D' in action:
+        result['requires3D'] = action['requires3D']
     active = {c for p in window.values() for c in p.get('checks', [])}
     checks = motion.get('checks', [])
     rows = [p for p in source.get('allocations', []) if p['id'] == code]

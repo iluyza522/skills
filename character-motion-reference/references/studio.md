@@ -19,7 +19,7 @@
   ],
   "tasks": [
     {"id":"coat","name":"人物概念图选择","motionStage":"concept","state":"review","files":["art/short.png","art/long.png"]},
-    {"id":"check","name":"转面前检查","motionStage":"preflight","state":"todo","depends":["coat"],"requiresGrip":false},
+    {"id":"check","name":"转面前检查","motionStage":"preflight","state":"todo","depends":["coat"],"requiresGrip":false,"requires3D":false},
     {"id":"turn","name":"转面图","motionStage":"batch","state":"todo","depends":["check"]}
   ]
 }

@@ -1,4 +1,4 @@
 interface:
   display_name: "3D 角色与动作参考"
-  short_description: "新角色先确认概念图，再分解动作，批量出图前检查骨骼关节与握持"
+  short_description: "确认人物造型，先模拟复杂动作，再用概念图和三维关键帧制作动作分解图"
   default_prompt: "请用 $character-motion-reference 给现有角色设计一个抡锤落空后转身护住同伴的动作，先让我看看她怎样把锤子的劲收回来。"

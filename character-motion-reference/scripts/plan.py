@@ -172,6 +172,19 @@ def custom(path):
     return from_spec(json.loads(Path(path).read_text(encoding='utf-8-sig')))
 
 
+def requires_3d(spec):
+    """Structural minimum. Other complex staging can opt in regardless of kind."""
+    if type(spec.get('requires3D', False)) is not bool:
+        raise ValueError('requires3D 应为布尔值')
+    if spec.get('requires3D') or spec.get('kind') in {'draw','weapon','sweep','contact','travel','jump','lateral'}:
+        return True
+    continuity = spec.get('motion', {}).get('continuity')
+    if isinstance(continuity, dict) and continuity.get('load'):
+        return True
+    return any({'support','handoff','impact'}.intersection(e.get('changes', [])) or
+               {'coupled','moving'}.intersection(e.get('incoming', [])) for e in spec['events'])
+
+
 def from_spec(spec):
     code = spec['id']
     if not re.fullmatch(r'[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*', code):
@@ -220,6 +233,7 @@ def from_spec(spec):
         raise ValueError('事件包含 f 时需要 motion.fps、动作意图和时序')
     else:
         neighbours(events)
+    info['requires3D'] = requires_3d(spec)
     return groups, info
 
 

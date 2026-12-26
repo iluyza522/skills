@@ -323,6 +323,18 @@ if(!n){
  }
  pair();
 }
+if (clips.length && d.focus==='motion') {
+ const nav=document.querySelector('.nav');
+ nav.prepend(nav.querySelector('a[href="#motion"]'));
+ $('compare').before($('motion'));
+ if (n) {
+  const label=n===1?'关键帧预览':'关键帧对照';
+  set('heading',label);
+  nav.querySelector('a[href="#compare"]').textContent=label;
+  nav.querySelector('a[href="#library"]').textContent='关键帧图集';
+  $('library').querySelector('h2').firstChild.textContent='关键帧图集　';
+ }
+}
 if(clips.length)mountMotion($('player'),clips);
 })();
 </script>

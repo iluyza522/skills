@@ -2,10 +2,12 @@
 function mountMotion(host, clips) {
   if (!host || !clips?.length) return;
   const sides = ['R','L'], weapon = ['guard','tip','pommel'];
+  const sheath = ['scabbardMouth','scabbardEnd'];
   const palms = sides.map(s=>'palm'+s);
   const armKeys = sides.flatMap(s=>['shoulder','elbow','wrist','palm'].map(k=>k+s));
   const joints = ['pelvis','chest','neck','head', ...sides.flatMap(s =>
     ['hip','knee','ankle','toe','heel','shoulder','elbow','wrist'].map(k => k+s))];
+  const visible = [...joints,...palms,...weapon,...sheath,'nose'];
   const valid = v => Array.isArray(v) && v.length===3 && v.every(Number.isFinite);
   const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
   const mul=(x,s)=>x.map(u=>u*s), add=(x,y)=>x.map((u,i)=>u+y[i]);
@@ -33,12 +35,20 @@ function mountMotion(host, clips) {
         && Math.abs(dot(unit(axis),unit(p.edge)))<=.005);
     });
   }
+  function validExtras({frames,keyframes=[]}){
+    const first=frames[0].p, samples=new Set(frames.map(row=>row.f));
+    return Array.isArray(keyframes) && keyframes.every((m,i)=>samples.has(m?.f)
+      && (!i || m.f>keyframes[i-1].f) && typeof m.name==='string' && m.name.trim())
+      && frames.every(({p})=>('nose' in first?valid(p.nose)&&direction(segment(p,'head','nose')):!('nose' in p))
+        && ('scabbardMouth' in first?sheath.every(k=>valid(p[k]))&&direction(segment(p,...sheath))
+          :!sheath.some(k=>k in p)));
+  }
   const good = c => c && Number.isFinite(c.fps) && c.fps>0 && Array.isArray(c.frames)
     && (!('referenceView' in c) || (Array.isArray(c.referenceView) && c.referenceView.length===2
       && c.referenceView.every(Number.isFinite) && Math.abs(c.referenceView[0])<=360 && Math.abs(c.referenceView[1])<=90))
     && c.frames.length>=2 && c.frames.every((k,i)=>k?.p && Number.isSafeInteger(k.f)
       && k.f>=0 && (!i || k.f>c.frames[i-1].f) && joints.every(n=>valid(k.p[n])))
-    && validPalms(c.frames) && validSword(c.frames);
+    && validPalms(c.frames) && validSword(c.frames) && validExtras(c);
   const items = clips.filter(good);
   if (!items.length) {host.textContent='暂无可播放的姿势。请核对三维关节、武器、帧号和帧率。';return}
   function swing(a,b,t) {
@@ -61,6 +71,16 @@ function mountMotion(host, clips) {
   }
   function blendOffset(x,y,t) {
     return mul(swing(x,y,t),len(x)*(1-t)+len(y)*t);
+  }
+  // Clip a blade inside its sheath only when both axes and the tip agree.
+  // A crossing in projection alone says nothing about contact.
+  function exposed(p){
+    if(!p.scabbardMouth)return 1;
+    const shaft=segment(p,...sheath), axis=unit(shaft), blade=segment(p,'guard','tip');
+    const toTip=segment(p,'scabbardMouth','tip'), depth=dot(toTip,axis);
+    if(depth<=0 || depth>len(shaft)+.002 || dot(unit(blade),axis)<.9999 ||
+       len(reject(toTip,axis))>.01 || len(reject(toTip,unit(blade)))>.01)return 1;
+    return clamp(1-depth/len(blade),0,1);
   }
   // The handle fixes the palm, not the wrist. Interpolate the offset in
   // sword coordinates when roll is known, in world space for axis-only clips.
@@ -104,6 +124,7 @@ function mountMotion(host, clips) {
     }
     for(const [k,l] of [['pelvis','chest'],['chest','neck'],['neck','head']])
       p[l]=add(p[k],offset(k,l));
+    if(a.nose)p.nose=add(p.head,offset('head','nose'));
     const elbows={};
     for(const s of sides){
       p['hip'+s]=add(p.pelvis,offset('pelvis','hip'+s));
@@ -158,6 +179,24 @@ function mountMotion(host, clips) {
         p['wrist'+s]=delta?add(center,delta):center;
       }
     }
+    if(a.scabbardMouth){
+      const shaft=offset(...sheath);
+      p.scabbardMouth=mix(a.scabbardMouth,b.scabbardMouth,t);
+      p.scabbardEnd=add(p.scabbardMouth,shaft);
+      // Follow the scabbard only while the palm is on its axis at both samples.
+      if(a.palmR)for(const s of sides){
+        const palm='palm'+s,wrist='wrist'+s;
+        const grip=q=>{
+          const v=segment(q,'scabbardMouth',palm), axis=segment(q,...sheath);
+          const d=dot(v,unit(axis));
+          return d>=0 && d<=len(axis) && len(reject(v,unit(axis)))<.003?d:null;
+        };
+        const x=grip(a), y=grip(b);
+        if(x==null || y==null || Math.abs(x-y)>=.003)continue;
+        p[palm]=add(p.scabbardMouth,mul(unit(shaft),x*(1-t)+y*t));
+        p[wrist]=add(p[palm],blendOffset(segment(a,palm,wrist),segment(b,palm,wrist),t));
+      }
+    }
     for(const s of sides) bend(p,'shoulder'+s,'elbow'+s,'wrist'+s,a,b,t,elbows[s]);
     return p;
   }
@@ -178,8 +217,8 @@ function mountMotion(host, clips) {
   .cmr-p .mp-body{padding:12px 16px 15px;border-top:1px solid #ccd9ce}
   .cmr-p input[type=range]{width:100%;cursor:pointer;height:22px}
   .cmr-p .mp-time{font-variant-numeric:tabular-nums;color:#0b766a;font-weight:bold;margin-left:auto}
-  .cmr-p .mp-keys{margin:6px 0 12px}
-  .cmr-p .mp-keys button{font:600 13px "Segoe UI",sans-serif;padding:4px 9px;min-height:28px}
+  .cmr-p .mp-keys{margin:6px 0 12px;max-height:160px;overflow:auto;padding:3px}
+  .cmr-p .mp-keys button{font:600 13px "Segoe UI",sans-serif;padding:4px 9px;min-height:28px;max-width:100%;overflow-wrap:anywhere}
   .cmr-p .mp-keys button[aria-current=true]{background:#d1ede4;color:#085346;border-color:#0d8778}
   .cmr-p .mp-checks{gap:6px 14px}
   .cmr-p label{display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-size:14px;color:#344e55;margin:0}
@@ -205,14 +244,15 @@ function mountMotion(host, clips) {
   <canvas aria-label="三维角色动作预演"></canvas>
   <div class="mp-body"><div class="mp-line">
   <button type="button" data-prev>上一帧</button><button type="button" data-play>播放</button><button type="button" data-next>下一帧</button>
-  <select aria-label="播放速度" data-rate><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+  <select aria-label="播放速度" data-rate><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
   <select aria-label="观察方向" data-view></select><button type="button" data-reference hidden>参考视角</button><span class="mp-time"></span></div>
   <input type="range" step="1" aria-label="当前帧"><div class="mp-line mp-keys"></div>
   <div class="mp-line mp-checks"></div><div class="mp-proj" hidden><span></span><span>比例只反映投影缩短，遮挡需另看。</span></div><div class="mp-audit" hidden></div><div class="mp-note"></div></div>`;
   host.replaceChildren(root);
   const $=s=>root.querySelector(s), canvas=$('canvas'), g=canvas.getContext('2d');
   const slider=$('input[type=range]'), selector=$('[data-clip]'), angles=$('[data-view]'), play=$('[data-play]');
-  const cams=[['斜前',64,8],['正面',0,0],['右侧',90,0],['背面',180,0],['斜后',135,5],['俯视',90,90]];
+  const cams=[['右前',64,8],['正面',0,0],['右侧',90,0],['背面',180,0],['右后',135,5],['俯视',90,90],
+              ['左前',-54,14],['左侧',-90,0],['左后',-135,5]];
   for (const [label] of cams) angles.add(new Option(label));
   const custom=new Option('自由视角');custom.disabled=true;angles.add(custom);
   const refButton=$('[data-reference]');
@@ -229,6 +269,8 @@ function mountMotion(host, clips) {
     (items.length!==clips.length?'部分片段数据不完整，已跳过。':'');
 
   let clip, keys, first, last, cursor, playing=false, prev, grab, az=64, el=8, seq=[];
+  const shortcuts=new Map();
+  let active;
   let W,H,full,turn;
   const navy='#15374a', ivory='#fffdf6', mint='#00917e', steel='#49636c';
   function fit(){
@@ -238,7 +280,7 @@ function mountMotion(host, clips) {
     canvas.width=W*ratio;canvas.height=H*ratio;g.setTransform(ratio,0,0,ratio,0,0);
     const rad=Math.PI/180,s=Math.sin(az*rad),c=Math.cos(az*rad),u=Math.sin(el*rad),v=Math.cos(el*rad);
     turn=([x,y,z])=>[x*s-z*c,(x*c+z*s)*u-y*v,(x*c+z*s)*v+y*u];
-    full=framing(seq,[...joints,...palms,...weapon,'floor']);
+    full=framing([...seq,...keys.map(k=>k.p)],[...visible,'floor']);
   }
   function framing(samples,names){
     let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
@@ -269,9 +311,13 @@ function mountMotion(host, clips) {
       report.firstChild.textContent='前臂投影长 / 实长　右 '+projection('R')+'　左 '+projection('L');
     }else report.firstChild.textContent='';
     slider.value=f;$('.mp-time').textContent='F'+f+' / '+last+'　'+((cursor-first)/clip.fps).toFixed(2)+' s';
-    for(const b of $('.mp-keys').children)b.setAttribute('aria-current',String(+b.value===f));
+    if(active!==shortcuts.get(cursor)){
+      active?.removeAttribute('aria-current');
+      active=shortcuts.get(cursor);
+      active?.setAttribute('aria-current','true');
+    }
     const tr=(point,center=o)=>{const [x,y,d]=turn(sub(point,center));return [x*K+ox,y*K+oy,d]};
-    const points=Object.fromEntries([...joints,...palms,...weapon].filter(k=>p[k]).map(k=>[k,tr(p[k])]));
+    const points=Object.fromEntries(visible.filter(k=>p[k]).map(k=>[k,tr(p[k])]));
     const line=(a,b,w,color)=>{g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.strokeStyle=color;g.lineWidth=w;g.stroke()};
     const circle=(a,r,color)=>{g.beginPath();g.arc(a[0],a[1],Math.max(.6,r),0,Math.PI*2);g.fillStyle=color;g.fill()};
     g.clearRect(0,0,W,H);g.lineCap='round';
@@ -300,27 +346,46 @@ function mountMotion(host, clips) {
     bone('shoulderR','shoulderL',.124,'#7ea4ac');bone('chest','neck',.102,'#7ea4ac');bone('neck','head',.074,'#7ea4ac');
     queue.push([points.head[2]+.04,()=>{
       circle(points.head,K*.118,navy);circle(points.head,K*.109,'#c2d8d1');
-      if(Math.cos(az*Math.PI/180)>-.55) circle(tr(add(p.head,[.09,0,0])),K*.017,navy);
+      if(points.nose){
+        if(points.nose[2]>points.head[2]-.04)circle(points.nose,K*.017,navy);
+      }else if(Math.cos(az*Math.PI/180)>-.55)circle(tr(add(p.head,[.09,0,0])),K*.017,navy);
     }]);
     for(const s of sides){
       for(const [a,b,w] of [['shoulder','elbow',.083],['elbow','wrist',.063],['hip','knee',.127],['knee','ankle',.087],['heel','ankle',.064],['heel','toe',.047]])
         bone(a+s,b+s,w,s==='R'?mint:'#437caa');
       if(p.palmR) bone('wrist'+s,'palm'+s,.056,s==='R'?mint:'#437caa');
     }
+    if(p.scabbardMouth){
+      const a=points.scabbardMouth,b=points.scabbardEnd;
+      const [x,y]=sub(b,a), n=unit([-y,x,0]);
+      const w=K*.055;
+      queue.push([(a[2]+b[2])/2,()=>{
+        line(a,b,w+1.8,navy);line(a,b,w,'#53476b');
+        line(add(a,mul(n,w*.18)),add(b,mul(n,w*.18)),w*.31,'#897bac');
+        circle(b,w*.44,'#b37842');
+      }]);
+      queue.push([a[2]+.001,()=>{
+        const l=add(a,mul(n,w*.48)),r=sub(a,mul(n,w*.48));
+        line(l,r,w*.49,navy);line(l,r,w*.36,'#d19b57');
+      }]);
+    }
     if(p.tip){
       bone('guard','pommel',.033,'#936831');
-      const a=points.guard,b=points.tip,depth=(a[2]+b[2])/2;
+      const a=points.guard,t=exposed(p),b=mix(a,points.tip,t),depth=(a[2]+b[2])/2;
       if(p.edge){
         const edge=unit(reject(unit(p.edge),unit(segment(p,'guard','tip'))));
         const base=w=>tr(add(p.guard,mul(edge,w)));
-        const spine=base(-.047), sharp=base(.047);
-        queue.push([depth,()=>{
-          g.beginPath();g.moveTo(spine[0],spine[1]);g.lineTo(b[0],b[1]);g.lineTo(sharp[0],sharp[1]);g.closePath();
+        const w=p.scabbardMouth ? .022 : .047, spine=base(-w), sharp=base(w);
+        if(t>0)queue.push([depth,()=>{
+          const end=mix(sharp,points.tip,t), back=mix(spine,points.tip,t);
+          g.beginPath();g.moveTo(spine[0],spine[1]);g.lineTo(back[0],back[1]);
+          g.lineTo(end[0],end[1]);g.lineTo(sharp[0],sharp[1]);g.closePath();
           g.fillStyle='#e5eeea';g.fill();g.strokeStyle=steel;g.lineWidth=1.6;g.stroke();
-          line(sharp,b,2.6,'#dc8815');
+          line(sharp,end,2.6,'#dc8815');
         }]);
-        queue.push([a[2],()=>line(base(-.11),base(.11),K*.025,'#936831')]);
-      } else queue.push([depth,()=>line(a,b,Math.max(2,K*.016),steel)]);
+        const half=p.scabbardMouth ? .066 : .11;
+        queue.push([a[2],()=>line(base(-half),base(half),K*.025,'#936831')]);
+      } else if(t>0)queue.push([depth,()=>line(a,b,Math.max(2,K*.016),steel)]);
     }
     queue.sort((a,b)=>a[0]-b[0]).forEach(([,fn])=>fn());
     if(check.bones.checked&&!focus){
@@ -351,7 +416,8 @@ function mountMotion(host, clips) {
       if(focus){g.strokeStyle=ivory;g.lineWidth=3.5;g.lineJoin='round';g.strokeText(text,13,y)}
       g.fillStyle=color;g.fillText(text,13,y);
     };
-    const pose=keys.some(k=>k.f===cursor)?'关键姿势':'帧间估算';
+    const pose=clip.keyframes?.some(k=>k.f===cursor)?'指定关键帧':
+      keys.some(k=>k.f===cursor)?'原始采样':'帧间估算';
     caption('F'+f+'   /   '+clip.fps+' fps   ·   '+pose,21,navy);
     if(check.feet.checked){
       const hits=[];
@@ -454,14 +520,18 @@ function mountMotion(host, clips) {
     const p=keys[0].p;
     const grip=p.palmR?'手臂特写中，骨架圆点表示关节，菱形表示掌心。':
       p.tip?'没有独立掌心数据，腕点近似握点。':'没有独立掌心数据。';
-    $('.mp-note').textContent=(p.edge?'金线 · 刃口。':p.tip?'仅示剑轴，刃向未知。':'')+grip+note;
+    $('.mp-note').textContent=(p.edge?'金线 · 刃口。':p.tip?'仅示剑轴，刃向未知。':'')+
+      (p.scabbardMouth?'紫色为刀鞘，铜环标出鞘口。':'')+grip+note;
     first=keys[0].f;last=keys.at(-1).f;cursor=first;slider.min=first;slider.max=last;
     const count=Math.min(140,Math.max(30,last-first));
     seq=Array.from({length:count+1},(_,i)=>sample(keys,first+(last-first)*i/count));
-    const marks=$('.mp-keys');marks.replaceChildren();
-    keys.forEach((key,i)=>{
-      if(i%Math.ceil(keys.length/16)&&i!==keys.length-1)return;
+    const marks=$('.mp-keys');marks.replaceChildren();shortcuts.clear();
+    const named=clip.keyframes?.length;
+    (named?clip.keyframes:keys).forEach((key,i)=>{
+      if(!named && i%Math.ceil(keys.length/16)&&i!==keys.length-1)return;
       const b=document.createElement('button');b.type='button';b.value=key.f;b.textContent='F'+key.f;
+      if(named)b.append('　'+key.name);
+      shortcuts.set(key.f,b);
       b.onclick=()=>seek(key.f);marks.append(b);
     });
     showChecks();fit();draw();

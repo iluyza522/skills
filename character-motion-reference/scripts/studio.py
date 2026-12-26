@@ -17,6 +17,7 @@ JOINTS = ['head', 'neck', 'chest', 'pelvis'] + [
     for side in 'RL'
 ]
 SWORD = ['guard', 'tip', 'pommel']
+SCABBARD = ['scabbardMouth', 'scabbardEnd']
 PALMS = ['palmR', 'palmL']
 
 
@@ -79,18 +80,30 @@ def clip(spec, root):
             armed = pose_check.has_sword(points)
             edged = 'edge' in points
             palms = any(k in points for k in PALMS)
+            sheath = any(k in points for k in SCABBARD)
+            nose = 'nose' in points
+            visible = (JOINTS + (PALMS if palms else []) + (SWORD if armed else [])
+                       + (['edge'] if edged else []) + (SCABBARD if sheath else []) + (['nose'] if nose else []))
         if any((k in points) != palms for k in PALMS):
             raise ValueError(f'{name} F{f} 掌心 palmR 和 palmL 需全片成对提供或同时省略')
+        if any((k in points) != sheath for k in SCABBARD):
+            raise ValueError(f'{name} F{f} 鞘口 scabbardMouth 和鞘尾 scabbardEnd 需全片成对提供或同时省略')
+        if ('nose' in points) != nose:
+            raise ValueError(f'{name} F{f} 朝向点 nose 需全片提供或全片省略')
         if armed != pose_check.has_sword(points):
             raise ValueError(f'{name} 武器控制点必须在整个片段内一致')
         if edged != ('edge' in points) or (edged and not armed):
             raise ValueError(f'{name} F{f} 刃向 edge 仅用于持剑片段，需全片提供或全片省略')
         keep = {}
-        for k in JOINTS + (PALMS if palms else []) + (SWORD if armed else []) + (['edge'] if edged else []):
+        for k in visible:
             v = points.get(k)
             if not isinstance(v, list) or len(v) != 3 or not all(number(x) for x in v):
                 raise ValueError(f'{name} F{f} 缺少有效坐标 {k}')
             keep[k] = v
+        if sheath:
+            direction([e - m for e, m in zip(keep['scabbardEnd'], keep['scabbardMouth'])], f'{name} F{f} 鞘轴')
+        if nose:
+            direction([n - h for n, h in zip(keep['nose'], keep['head'])], f'{name} F{f} 头部朝向')
         if palms:
             for side in 'RL':
                 for start, end in [('shoulder', 'elbow'), ('elbow', 'wrist'), ('wrist', 'palm')]:
@@ -105,6 +118,17 @@ def clip(spec, root):
                     raise ValueError(f'{name} F{f} 刃向 edge 须与剑轴垂直')
         clean.append(dict(f=f, p=keep))
     result = dict(name=name, fps=fps, frames=clean)
+    if 'keyframes' in spec:
+        if not isinstance(spec['keyframes'], list):
+            raise ValueError(f'{name} keyframes 需为关键帧列表')
+        available = {row['f'] for row in clean}
+        marks = []
+        for key in spec['keyframes']:
+            f = key.get('f') if isinstance(key, dict) else None
+            if type(f) is not int or f not in available or (marks and f <= marks[-1]['f']):
+                raise ValueError(f'{name} keyframes 需按时间严格递增，且只引用已采样的整数帧')
+            marks.append(dict(f=f, name=label(key, 'name')))
+        result['keyframes'] = marks
     if 'referenceView' in spec:
         view = spec['referenceView']
         if (not isinstance(view, list) or len(view) != 2 or not all(number(v) for v in view)
@@ -160,6 +184,8 @@ def data_for(project, root):
                                   version=label(row, 'version', data['revision']),
                                   src=art(source(root, row))))
     data['clips'] = [clip(row, root) for row in project.get('clips', [])]
+    if data['clips'] and project.get('focus') == 'motion':
+        data['focus'] = 'motion'
     if not any(data[k] for k in ('items', 'clips', 'progress')):
         raise ValueError('没有可展示的图片、动作或进度')
     return data
@@ -168,14 +194,24 @@ def data_for(project, root):
 def build(project_file, target, replace=False):
     if any(str(p).replace('\\', '/').startswith('//') for p in (project_file, target)):
         raise ValueError('仅支持本地路径')
+    if target.is_symlink() or target.resolve() == project_file.resolve():
+        raise ValueError('输出路径与原文件冲突')
+    project = json.loads(project_file.read_text(encoding='utf-8-sig'))
+    return write_page(project, project_file.parent.resolve(), target, replace)
+
+
+def write_page(project, root, target, replace=False):
+    """Render a selected in-memory project without writing its manifest to disk."""
+    if any(str(p).replace('\\', '/').startswith('//') for p in (root, target)):
+        raise ValueError('仅支持本地路径')
+    root, target = Path(root).resolve(strict=True), Path(target)
     if target.suffix.lower() != '.html':
         raise ValueError('输出应为 HTML 文件')
-    if target.is_symlink() or target.resolve() == project_file.resolve():
+    if target.is_symlink():
         raise ValueError('输出路径与原文件冲突')
     if target.exists() and not replace:
         raise ValueError('已有页面，请更换输出路径或明确使用 --replace 更新工作台')
-    project = json.loads(project_file.read_text(encoding='utf-8-sig'))
-    data = data_for(project, project_file.parent.resolve())
+    data = data_for(project, root)
     payload = json.dumps(data, ensure_ascii=False, allow_nan=False, separators=(',', ':'))
     template = (ASSETS/'studio.html').read_text(encoding='utf-8-sig')
     player = (ASSETS/'motion.js').read_text(encoding='utf-8-sig')

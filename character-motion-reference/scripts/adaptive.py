@@ -496,6 +496,8 @@ def workflow(result, opts):
                           review_limits=bool(p['warnings'] or not detection['sufficient'])))
     steps = []
     planned = [view for group in result['render'] for view in group]
+    complex_events = {e['key'] for a in result['actions'] if a.get('requires3D') for e in a['events']}
+    simulation = [v for v in planned if v.startswith(('R', 'A', 'S')) or v.rsplit('-', 1)[0] in complex_events]
     if planned == ['M01']:
         steps.append('只出独立人物概念图 M01，展示实图并等待用户明确确认这一版，未确认不分解动作')
     elif planned:
@@ -512,14 +514,20 @@ def workflow(result, opts):
                 steps.append('补齐事件之间的检查空档')
             steps.append('先接上前后动势，再定制动与传力' if local else '先定整段来势、扫迹、制动与去向')
         steps.append('锁定未改部分，核对所选姿势' if scope=='selection' else '先试决定性姿势与相邻动作')
+    if simulation:
+        steps.append('按选定造型和装备做连续三维模拟，检查支撑、骨骼关节与武器握持，按实际帧号和机位提取姿势图')
     if planned and planned != ['M01']:
         # One canvas can contain several views or a three-pose study.
-        if len(planned) > 1 or any(v.startswith(('J', 'A')) for v in planned):
+        if not simulation and (len(planned) > 1 or any(v.startswith('J') for v in planned)):
             steps.append('批量前核对试摆中的骨骼关节、支撑与武器握持。未通过或看不清时先修正复查')
+        if simulation:
+            steps.append('逐格核实模拟结果。未通过或看不清先修正复查，通过后用人物概念图、对应三维关键帧和该格提示词生图')
         steps.append('检查通过后按范围制作短样' if scope=='preview' else '只制作已获授权且通过适用检查的画面')
+        if simulation:
+            steps.append('成图对照同机位模拟帧与概念图验收，复查邻拍衔接')
     if focus:
         steps.append('复查所选姿势及前后衔接' if local else '按全招检查区间复核')
     if result['layout_only']:
         steps.append('用合格画面排版')
-    return dict(scope=scope, steps=steps, focus=focus)
+    return dict(scope=scope, steps=steps, focus=focus, simulationViews=simulation)
 

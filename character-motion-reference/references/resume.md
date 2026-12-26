@@ -1,6 +1,6 @@
 # 批量制作与续做
 
-讨论或独立单姿势无需清单。一图多格、短序列也按批量处理。批量制作由助手维护项目 JSON。能独立验证、一起更新的成果归为一项，不同角色、招式和确认点分开，避免改一根飘带就使全部动作失效。需求变更另见「中途变更」。
+讨论或简单单姿势无需清单。复杂动作单格、一图多格、短序列也由助手维护项目 JSON。能独立验证、一起更新的成果归为一项，不同角色、招式和确认点分开，避免改一根飘带就使全部动作失效。需求变更另见「中途变更」。
 
 在项目 JSON 中增加 `tasks`。下例在等待用户确认概念图。路径相对项目目录，禁用链接、目录穿越和网络路径。
 
@@ -8,8 +8,8 @@
 {
   "tasks": [
     {"id":"look","name":"人物概念图","motionStage":"concept","state":"review","files":["art/M01.png"]},
-    {"id":"check","name":"试摆检查","motionStage":"preflight","depends":["look"],"state":"todo","requiresGrip":true},
-    {"id":"draw","name":"批量出图","motionStage":"batch","depends":["check"],"state":"todo"}
+    {"id":"check","name":"三维试摆检查","motionStage":"preflight","depends":["look"],"state":"todo","requiresGrip":true,"requires3D":true},
+    {"id":"draw","name":"动作出图","motionStage":"batch","depends":["check"],"state":"todo","requires3D":true}
   ]
 }
 ~~~
@@ -23,6 +23,8 @@
 1. **concept**　新角色先登记独立 M01，出图后记 `review` 并展示。用户明确选定当前实图才记 `approved`，在 `confirmation` 简记确认依据，`files` 只留选定的一张图并保存校验值。其他候选保留在素材库。已有角色可记录用户指定沿用的原图及依据。脚本只核对 PNG、JPEG 或 WebP 文件头及校验值，其他格式保留源文件并登记可展示的对应预览。代选、文件存在或 `done` 均不算确认。
 2. **preflight**　直接依赖对应的 concept。造型确认后才试摆并做[批量前检查](action-design.md#批量出图前的检查)。`files` 只列本次试摆或检查记录，至少一份。空文件或母图副本不能充当证据。`basis` 简记检查的姿势、视角及判断依据。骨骼关节通过记 `joints:"pass"`。持械或有抓握时设 `requiresGrip:true`，`grip` 也须为 `pass`。无握持时明确设为 `false` 且 `grip` 为 `n/a`。未通过记 `fail`，待核记 `pending`，先补证或返修。全部适用项通过才记 `done`，无需用户再次批准。
 3. **batch**　直接依赖本批所有适用的 preflight。仅当本批为 `ready` 且仍在授权范围才提交。关联文件、装备、机位或姿势变化要标记受影响项并复查。
+
+每个 preflight 都须明确 `requires3D`。复杂动作的检查与出图项都设为 `true`，按[三维流程](previs.md)生成含 `simulation` 索引的受检清单，另需 `continuity:"pass"`。简单任务才可设为 `false`。旧清单没有分类时先核实，不能仅补个通过标记。检查和生图按同一段预演组织，多个独立动作分开建项。
 
 各阶段的 `files` 只填自身文件。脚本为检查记录自动计入所选造型图，为成品自动计入对应检查与造型图。保存整组校验值，切换造型或更换试摆后不沿用旧结论。
 
