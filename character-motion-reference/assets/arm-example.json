@@ -1,0 +1,13 @@
+{
+  "name": "闪斩 · 第 24 帧 · 主画面双臂",
+  "basis": "本例按原画可见衣袖与护腕的走向设计。容差用于试摆，绝对关节位置未知。仅适用于这次构图和坐标。",
+  "camera": [80, 7],
+  "frames": [24],
+  "rules": [
+    {"name":"右上臂从肩向画面右下倾斜","kind":"direction","points":["shoulderR","elbowR"],"toward":[1,0.8],"max_degrees":20},
+    {"name":"右前臂继续向右下引至护手","kind":"direction","points":["elbowR","wristR"],"toward":[1,0.64],"max_degrees":30},
+    {"name":"左前臂向画面左下方的柄尾收回","kind":"direction","points":["elbowL","wristL"],"toward":[-1,0.25],"max_degrees":35},
+    {"name":"为左前臂保留一段可读的投影","kind":"projection","points":["elbowL","wristL"],"min":0.30},
+    {"name":"两手从各自肩部到握点的连线在画面中交叉","kind":"cross","points":["shoulderR","palmR","shoulderL","palmL"],"expected":true}
+  ]
+}

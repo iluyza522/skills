@@ -5,7 +5,7 @@
 | 技能 | 用途 |
 | --- | --- |
 | [从愿望到交付 · `wish-to-delivery`](./wish-to-delivery/) | 从一句想法开始，澄清关键需求，编写 Spec，分阶段试用、验证和交付。支持项目看板和版本管理。 |
-| [角色建模与动作参考 · `character-motion-reference`](./character-motion-reference/) | 从一句想法开始，通过提问和样图逐步补全角色设定。可随时改动局部、追加动作，自动选视角并复用已有图集。 |
+| [角色建模与动作参考 · `character-motion-reference`](./character-motion-reference/) | v1.9.0 · 用样图确认造型，先设计整段动势、武器惯性和收势，再按需安排姿势、机位与检测。支持局部返修、追加动作和复用图集。 |
 
 ## 使用示例
 
@@ -23,8 +23,14 @@
 
 > 保留 A 的短披肩，颜色用 B 的。她平时背大剑，只有这次翻滚要把披肩收起来。
 
-**直接追加动作**
+**给已有角色追加动作**
 
 > $character-motion-reference 给图里的角色加一个双手大剑横斩，沿用她的服装和武器，只补这个动作的参考图。
 
-[查看角色建模与动作参考说明](./character-motion-reference/SKILL.md)
+**先看动作能不能接上**
+
+> $character-motion-reference 她用长柄锤砸空了，想顺势护住同伴。先给我看一小段，重点看锤头怎么收回来。
+
+只需描述想看到的效果。单图选最有表现力的一刻，整段会从发力推到收势或下一招。有三维采样时还能检查两拍之间的急转、急停和绕轴翻转。
+
+[查看角色技能](./character-motion-reference/SKILL.md) · [动势与惯性](./character-motion-reference/references/continuity.md) · [长柄锤示例](./character-motion-reference/references/hammer.json)

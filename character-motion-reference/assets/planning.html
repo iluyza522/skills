@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>动作排程 · 角色与动作参考</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#143340;--sub:#516a72;--green:#10695f;--edge:#cdd6d1;--mint:#92efdc;--apricot:#ffc184;--paper:#f6f5f0;--board:#143744}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.6 "Microsoft YaHei UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+main{width:min(100%,1140px);margin:auto;padding:0 30px 22px}
+h1,h2,p,ul,dd,dl{margin:0}
+header,.brand,.bar,.controls,.case-nav,.detail-top,.setting{display:flex;align-items:center}
+header,.bar,.detail-top{justify-content:space-between;gap:12px}
+header{min-height:59px;border-bottom:1px solid #c6cfc9;font-size:14px;font-weight:700;letter-spacing:.07em}
+.brand{gap:10px}.brand svg{width:26px;color:#136e63}
+.version{font:600 12px/1.5 Consolas,monospace;color:#45645e;letter-spacing:.1em}
+h1{font-size:clamp(27px,3vw,36px);line-height:1.35;letter-spacing:.01em;margin:19px 0 14px}
+h1{display:flex;align-items:baseline;gap:5px 18px;flex-wrap:wrap}
+#scopeTitle{font-size:clamp(17px,2vw,22px);color:var(--green)}
+button,summary{font:inherit;cursor:pointer;color:inherit}
+button{padding:0;background:none;border:none;overflow-wrap:anywhere;-webkit-tap-highlight-color:transparent}
+button:focus-visible,summary:focus-visible{outline:3px solid #d57a31;outline-offset:3px;z-index:2}
+.case-nav{gap:8px;flex-wrap:wrap}
+.case-nav button{border:1px solid #bbc8c4;background:#fffdfa;border-radius:7px;font-size:14px;line-height:1.5;font-weight:600;min-height:40px;padding:7px 16px}
+.case-nav button[aria-pressed=true]{background:var(--green);color:white;border-color:var(--green)}
+
+.case-nav{margin:17px 0 4px}
+#description{color:#425e64;font-size:14px;margin:-6px 0 16px}
+.sheet{background:#fff;border:1px solid var(--edge);border-radius:14px;box-shadow:0 5px 20px #22423a09}
+.metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:21px 24px 17px;margin:0;gap:12px}
+.metrics dt{color:#456168;font-size:14px;font-weight:500}
+.metrics dd{font:600 clamp(22px,3.5vw,32px)/1.4 Consolas,monospace;letter-spacing:-.035em;margin-top:2px}
+.metrics small{font:400 13px/1.4 "Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif;color:#405d66;margin-left:6px}
+.metrics>div+div{border-left:1px solid #dce6e2;padding-left:clamp(12px,2.6vw,32px)}
+.prepared .metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
+.prepared .metrics>div:last-child{display:none}
+#review{display:flex;gap:9px 15px;align-items:center;flex-wrap:wrap;padding:15px 24px;background:#e3f2eb;border-radius:13px 13px 0 0;color:#0b554c}
+#review h2{font-size:16px}
+#ranges{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#ranges:empty{display:none}
+#ranges span{font-weight:600}
+#ranges button{background:#fff;border:1px solid #8bb6a8;border-radius:6px;padding:7px 12px;line-height:1.6;font-size:14px;font-weight:600}
+#ranges button[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff}
+#ranges button:hover{box-shadow:inset 0 0 0 2px #70b6a3}
+#review b{font:700 25px/1.2 Consolas,monospace;vertical-align:-1px;letter-spacing:-.03em}
+#preserve{margin-left:auto;font-size:14px}
+#review.local #preserve{color:#415e5d}
+#review.local #samples{font-size:18px}
+#rangeType{color:#80501c;font-size:13px;font-weight:600}
+#rangeType[data-focus=false]{color:#52666d;font-weight:500}
+#workflow{margin:16px 0}
+#workflow h2{font-size:16px}
+#steps{display:flex;gap:8px 26px;flex-wrap:wrap;list-style:none;counter-reset:step;padding:0;margin:8px 0 0;font-size:14px;color:#3e5b62}
+#steps li:before{counter-increment:step;content:counter(step,decimal-leading-zero);font:600 14px/1.6 Consolas,monospace;color:var(--green);margin-right:8px}
+#note{padding:11px 24px;background:#ebf6f0;color:#1c6155;font-size:14px}
+#note[data-limited=true]{background:#fff0db;color:#874417}
+#single{padding:26px 24px;background:var(--board);color:#dceced}
+#single h2{color:var(--mint);font-size:19px;margin-bottom:4px}
+#actual{font-size:14px;color:#44636b}
+#actual[data-limited=true]{color:#a03f12;font-weight:600}
+#all{border-top:1px solid var(--edge);padding:9px 24px;margin:0}
+#all dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;padding:7px 0 4px}
+#all dt{font-weight:600}
+#notices{padding:14px 20px;background:#f7ece0;border-left:3px solid #be6825;color:#6d3819;font-size:14px;margin-top:15px}
+#notices h2{font-size:15px;margin-bottom:4px}
+#warnings{padding-left:19px}
+#warnings li+li{margin-top:4px}
+footer{margin-top:15px;color:var(--sub);font-size:13px}
+.symbol{display:inline-block;width:9px;height:9px;vertical-align:1px;margin-right:8px;flex:none}
+.key{background:#117667;transform:rotate(45deg);border-radius:1px}
+.middle{border:2px solid #bc6427;border-radius:50%}
+
+.board{background:var(--board);color:#fff;padding:14px 24px 11px}
+.setting{gap:13px}.setting h2{font-size:16px;font-weight:600}.setting span{color:#c4d9db;font-size:13px}
+.controls{gap:9px;flex:none}
+.controls button{height:34px;width:35px;display:grid;place-items:center;border:1px solid #63818a;border-radius:6px;color:#e6faf3}
+.controls svg{width:18px;height:18px}
+.controls button:disabled{opacity:.35;cursor:default}
+#index{font-size:13px;min-width:5.8em;text-align:center}
+.chart{display:grid;grid-template-columns:92px minmax(0,1fr);gap:8px;margin-top:10px;align-items:start}
+.tracks{font-size:13px;color:#dfebeb}
+.tracks div{display:flex;align-items:center;height:37px}
+.tracks div:last-child{height:55px}
+.tracks .key{background:var(--mint)}.tracks .middle{border-color:var(--apricot)}
+.tracks .rate{width:12px;margin-right:5px;fill:#90c7c2}
+.plot{position:relative;min-width:0;height:158px}
+#timeline{display:block;width:100%;height:100%;overflow:visible}
+#segments{position:absolute;inset:0 6px 29px}
+#segments button{position:absolute;top:0;bottom:0;border-radius:3px}
+#segments button:focus-visible{outline:2px solid var(--apricot);outline-offset:1px}
+.detail{padding:15px 26px 16px}
+.detail-top{flex-wrap:wrap;row-gap:6px}
+.detail-top h2{font-size:16px;display:flex;flex-wrap:wrap;align-items:center;column-gap:14px}
+#target{color:var(--green);font-size:15px}
+
+#events{margin-top:9px;display:flex;align-items:center;gap:5px 10px;flex-wrap:wrap;color:var(--ink);font-weight:600;font-size:14px}
+#events small{font:400 13px/1.5 "Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif;color:#516a72}
+#events svg{width:18px;height:15px;color:var(--green)}
+#why{margin-top:5px;color:#354f58}
+#counts{display:flex;gap:7px 24px;flex-wrap:wrap;color:#48636b;font-size:13px;margin-top:6px}
+details{font-size:14px;color:var(--sub)}summary{width:fit-content;color:var(--green);font-weight:500;padding-block:3px}
+[hidden]{display:none!important}
+@media(hover:hover){
+ .case-nav button[aria-pressed=false]:hover{background:#eef5f1}
+ .controls button:not(:disabled):hover{background:#355764;border-color:#b5d9d8}
+ #segments button:hover{background:#ffffff0d;box-shadow:inset 0 0 0 1px #a1c8c578}
+ summary:hover{text-decoration:underline}
+}
+@media(max-width:790px){
+ #review{padding:13px 16px;gap:8px 12px}
+ main{padding:0 16px 20px}header{min-height:51px}
+ h1{margin:14px 0 11px}.case-nav{gap:6px;margin-top:13px}.case-nav button{padding:7px 12px}
+ #description{margin:-4px 0 12px}
+ .metrics{padding:14px 16px;gap:7px}.metrics>div+div{padding-left:12px}
+ .board{padding:12px 16px 8px}.detail{padding:13px 16px 14px}#why,#note{font-size:14px}
+ #note,#all,#single{padding-inline:16px}.chart{grid-template-columns:78px minmax(0,1fr)}
+}
+@media(max-width:640px){
+ #review{padding:12px 13px;gap:7px 10px;font-size:14px}
+ #review h2{font-size:14px}
+ #review b{font-size:21px}
+ #review.local #preserve{width:100%;margin-left:0;font-size:13px}
+ #ranges button{padding:6px 9px;font-size:13px}
+ #steps{display:grid;gap:5px}
+ .prepared .metrics{grid-template-columns:repeat(2,minmax(0,1fr));padding:12px 13px;gap:10px}
+ .prepared .metrics>div:nth-child(n){grid-column:span 1;border:none;padding:0}
+ .metrics{grid-template-columns:repeat(6,minmax(0,1fr));row-gap:12px;padding:13px}
+ .metrics>div{grid-column:span 2}.metrics>div:nth-child(-n+2){grid-column:span 3}
+ .metrics>div:nth-child(3){padding:0;border:0}.metrics>div:nth-child(2){padding-left:0;border:0}
+ .metrics dt{font-size:13px}.metrics dd{line-height:1.2}
+ .metrics small{margin-left:4px}
+ #description,#note,#actual,#all{font-size:13px}
+ #events{gap:4px 6px;font-size:13px}
+ #note,#all,#single{padding-inline:13px}.detail-top{gap:4px 10px}
+ .board{padding:12px 13px 8px}.setting{gap:6px;flex-wrap:wrap}.setting h2{font-size:15px}.setting span{font-size:12px}
+ .controls{gap:6px}.controls button{width:36px;height:36px}#index{font-size:12px;min-width:0}
+ .chart{grid-template-columns:69px minmax(0,1fr);gap:6px}.tracks{font-size:12px}.tracks .symbol{width:8px;height:8px;margin-right:6px}.tracks .rate{width:11px;margin-right:3px}
+ .detail{padding:12px 13px 13px}.detail-top h2,#target{font-size:14px}
+
+ .version{font-size:11px;letter-spacing:.03em}
+ .case-nav button{font-size:13px;padding:7px 10px}
+ #notices{padding:11px 13px;font-size:13px}footer{font-size:12px}
+}
+@media(max-width:405px){
+ main{padding-inline:11px}.brand{gap:6px;font-size:13px}.brand svg{width:22px}
+ h1{font-size:24px}.setting{display:grid;gap:0}.board{padding-inline:11px}.metrics dd{font-size:21px}
+}
+</style>
+</head>
+<body>
+<main>
+ <header>
+  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 2 30 16 16 30 2 16Z M7 16h18M16 7v18"/><circle r="4" cx="16" cy="16" fill="#f6f5f0"/></svg>角色与动作参考</div>
+  <div class="version">动作排程　/　未验证</div>
+ </header>
+
+ <nav class="case-nav" id="cases" aria-label="选择动作" hidden></nav>
+ <h1><span id="action">动作排程</span><span id="scopeTitle" hidden></span></h1>
+ <p id="description"></p>
+ <section class="sheet" id="sheet" aria-label="本次规划" hidden>
+  <section id="review" hidden>
+   <h2 id="reviewTitle"></h2>
+   <div id="ranges" role="group" aria-label="定位复核范围"></div>
+   <span id="focusTotal">共 <b id="focusSamples"></b> 个检测时刻</span>
+   <span id="preserve"><span id="wholeLabel"></span> <b id="whole"></b> 个检测时刻</span>
+  </section>
+  <dl class="metrics">
+   <div><dt><i class="symbol key"></i><span id="keyLabel">关键姿势</span></dt><dd><span id="keyframes"></span><small>个</small></dd></div>
+   <div><dt><i class="symbol middle"></i><span id="middleLabel">过渡姿势</span></dt><dd><span id="breakdowns"></span><small>个</small></dd></div>
+   <div><dt>选中参考格</dt><dd><span id="views"></span><small>格</small></dd></div>
+   <div><dt>新增参考图</dt><dd><span id="images"></span><small>张</small></dd></div>
+   <div><dt>检测时刻</dt><dd><span id="samples"></span><small>处</small></dd></div>
+  </dl>
+  <p id="note"></p>
+  <section id="single" hidden><h2 id="singleFrame"></h2><p>只有一个姿势，可检查这一帧。没有相邻时刻，无法判断运动过程和检测频率。</p></section>
+  <section class="board" id="board" aria-labelledby="chartTitle">
+   <div class="bar">
+    <div class="setting"><h2 id="chartTitle">点选时间段</h2><span id="fps"></span></div>
+    <div class="controls">
+     <button type="button" id="prev" aria-label="上一段"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></button>
+     <span id="index"></span>
+     <button type="button" id="next" aria-label="下一段"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></button>
+    </div>
+   </div>
+   <div class="chart">
+    <div class="tracks" aria-hidden="true">
+     <div><i class="symbol key"></i>关键姿势</div>
+     <div><i class="symbol middle"></i>过渡姿势</div>
+     <div><svg class="rate" aria-hidden="true" viewBox="0 0 14 14"><path d="M0 8h3v5H0zm5-4h3v9H5zm5-3h3v12h-3z"/></svg>目标频率</div>
+    </div>
+    <div class="plot">
+     <svg id="timeline" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg>
+     <div id="segments" role="group" aria-label="选择时间段，左右方向键切换"></div>
+    </div>
+   </div>
+  </section>
+
+  <section id="detail" class="detail" aria-label="本段安排" aria-live="polite" aria-atomic="true">
+   <div class="detail-top"><h2><span id="rangeType" hidden></span><span id="range"></span><span id="target"></span></h2><p id="actual"></p></div>
+   <p id="events"><small>所属动作段</small><span id="before"></span><svg viewBox="0 0 20 16" role="img" aria-label="至" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8h16m-6-6 6 6-6 6"/></svg><span id="after"></span></p>
+   <p id="why"></p>
+   <p id="counts"></p>
+  </section>
+  <details id="all">
+   <summary>查看全部姿势的帧号</summary>
+   <dl>
+    <dt><i class="symbol key"></i>关键姿势</dt><dd id="keys"></dd>
+    <dt><i class="symbol middle"></i>过渡姿势</dt><dd id="middle"></dd>
+    <dt>保持姿势</dt><dd id="holds"></dd>
+   </dl>
+  </details>
+ </section>
+ <section id="workflow" hidden><h2>本次制作步骤</h2><ol id="steps"></ol></section>
+ <aside id="notices" hidden><h2>需要留意</h2><ul id="warnings"></ul></aside>
+ <footer>关键姿势定下动作的起落和转折，过渡姿势补出中间怎么动。一张参考图可排多格，已复用的格子不计入新增图数。<br>页面仅展示排程。检测时刻已去重，频率按每秒的次数表示。排程中的最低频率和峰值由检测间隔换算，实际效果仍需验证。</footer>
+ <noscript>请在支持 JavaScript 的浏览器中打开页面。</noscript>
+</main>
+<script type='application/json' id='data'>@@DATA@@</script>
+<script>
+(() => {
+ 'use strict'
+ const $ = id => document.getElementById(id)
+ const put = (id, text) => { $(id).textContent = text }
+ const make = (tag, text, cls) => {
+   const el = document.createElement(tag)
+   if (text != null) el.textContent = text
+   if (cls) el.className = cls
+   return el
+ }
+ let data
+ try { data = JSON.parse($('data').textContent) } catch {}
+ if (!Array.isArray(data) || !data.length) {
+   put('description','还没有可展示的动作规划数据。')
+   return
+ }
+
+ const fmt = n => String(Number(n.toPrecision(7)))
+ const spanText = s => '第 '+s.start+'–'+s.end+' 帧'+(s.wrap?' · 跨入下一轮':'')
+ const rateText = s => '建议每秒检测 '+fmt(s.hz)+' 次'
+ let plan, section = 0, spans, fraction, scale
+ const {scope,steps} = data[0]
+ const local = scope==='selection' || scope==='preview'
+ let focusRanges = [], related = []
+ function button(parent, type, n, select) {
+   const item = make('button')
+   item.type = 'button'
+   item.dataset[type] = n
+   item.addEventListener('click', () => select(n))
+   parent.append(item)
+   return item
+ }
+ function mark(parent, n) {
+   $(parent).querySelectorAll('button').forEach((item,i) => item.setAttribute('aria-pressed',String(i===n)))
+ }
+
+ function showWork(single) {
+   const added = plan.views-plan.reused
+   let title = scope==='atlas'?'图集与整招复核':'整招复核'
+   if (local) {
+     const prefix = data.length>1?'这招':'本次'
+     title = prefix+(scope==='preview'?'试画 ':plan.reused?'补画 ':'只画所选的 ')+added+' 格'+(scope==='preview'?'短样':'')
+     if (!added) title = plan.reused?'本次全部复用':scope==='preview'?'本次暂不出图':'本次未选这个动作'
+   } else if (single) title = '单帧复核'
+   put('scopeTitle',title)
+   $('scopeTitle').hidden = $('review').hidden = false
+   $('review').classList.toggle('local',local)
+   put('keyLabel',single?'关键姿势':'整招关键姿势')
+   put('middleLabel',single?'过渡姿势':'整招过渡姿势')
+   put('reviewTitle',!plan.focus?'本次没有新增复核范围':local?'重点复核':single?'核对姿势':'复核范围')
+   $('focusTotal').hidden = !local || !plan.focus
+   put('focusSamples',plan.focus?.samples ?? '')
+   put('wholeLabel',local ? (single?'原排程保留':'整招保留') : '共')
+   $('rangeType').hidden = !local
+   put('chartTitle',local?'整招时间轴':'点选时间段')
+   focusRanges = plan.focus?.ranges || []
+   related = plan.segments.map(s => focusRanges.findIndex(([a,b]) => s.start < b && s.end > a))
+   $('ranges').replaceChildren()
+   focusRanges.forEach(([a,b],i) => {
+     const label = '第 '+a+(a===b?'':'–'+b)+' 帧'
+     const first = related.indexOf(i)
+     if (first<0 || !local) {
+       $('ranges').append(make('span',label))
+       return
+     }
+     const jump = button($('ranges'),'range',i,() => {
+       showSegment(first)
+       $('detail').scrollIntoView({block:'nearest'})
+     })
+     jump.textContent=label
+     jump.title='定位到'+label
+     jump.setAttribute('aria-controls','detail')
+   })
+ }
+
+ function showCase(n) {
+   plan = data[n]
+   mark('cases',n)
+   put('action',plan.name)
+   const parts = plan.segments, single = !parts.length
+   const hints = [single?'单帧姿势':plan.loop?'循环动作':'非循环动作']
+   if (plan.estimated || plan.focus?.estimated) hints.push('时序为估算值')
+   if (plan.feedback) hints.push('规划已参考输入轨迹')
+   if (local && plan.focus && !single) hints.push('橙线标出重点复核范围')
+   if (!scope || plan.reused) hints.push('已复用 '+plan.reused+' 格')
+   if (!scope || (plan.omitted && scope!=='selection')) hints.push('暂缓 '+plan.omitted+' 格')
+   if (plan.focus?.review_limits) hints.push('需核对排程限制')
+   if (scope) showWork(single)
+   put('description',hints.join('　·　'))
+   for (const kind of ['keyframes','breakdowns']) put(kind,plan[kind].length)
+   for (const kind of ['views','images','samples']) put(kind,plan[kind])
+   put('keys',plan.keyframes.join('、') || '未安排')
+   put('middle',plan.breakdowns.join('、') || '未安排')
+   put('holds',plan.holds.join('、') || '未安排')
+   $('notices').hidden = !plan.warnings.length
+   $('warnings').replaceChildren(...plan.warnings.map(w => make('li',w)))
+   $('board').hidden = $('detail').hidden = single
+   $('single').hidden = !single
+   $('note').hidden = single || (scope && plan.sufficient && !(plan.omitted && !local))
+   $('segments').replaceChildren()
+   if (single) {
+     put('singleFrame','第 '+plan.keyframes[0]+' 帧 · '+plan.pose)
+     $('timeline').replaceChildren()
+     return
+   }
+   put('fps','每秒 '+fmt(plan.fps)+' 帧')
+   $('note').dataset.limited = String(!plan.sufficient)
+   const status = plan.sufficient ? '检测排程满足建议频率。' : plan.samples ?
+     '当前上限与排程有冲突。' : '当前上限不足，未能排出检测时刻。'
+   put('note',scope && plan.sufficient ? '出图数量受限，复核范围仍覆盖整招。' :
+     status+(scope?'整招':'')+'保留必要时刻至少需要 '+plan.minimum+' 处，达到全部目标需要 '+plan.required+' 处。')
+   scale = parts.reduce((v,s) => Math.max(v,s.hz),0)
+   const low=parts[0].start, high=parts[parts.length-1].end
+   fraction = f => (f-low)/(high-low)
+   spans = parts.map(s => [fraction(s.start),fraction(s.end)])
+   parts.forEach((s,i) => {
+     const el = button($('segments'),'segment',i,showSegment)
+     const [from,to] = spans[i]
+     el.style.left = from*100+'%'
+     el.style.width = 'max(1px,'+(to-from)*100+'%)'
+     if (local) el.dataset.focus = String(related[i]>=0)
+     el.title = (local && related[i]>=0?'本次重点，':'')+spanText(s)+'，'+rateText(s)
+     el.setAttribute('aria-label','第 '+(i+1)+' 段，'+el.title)
+     el.setAttribute('aria-controls','why')
+   })
+   const first = related.indexOf(0)
+   showSegment(local && first>=0 ? first : Math.max(0,parts.findIndex(s => s.hz === scale)))
+ }
+ function showSegment(i) {
+   const s = plan.segments[i]
+   if (!s) return
+   section = i
+   mark('segments',i)
+   if (local) {
+     $('ranges').querySelectorAll('button').forEach(el => el.setAttribute('aria-pressed',String(+el.dataset.range===related[i])))
+     $('rangeType').dataset.focus = String(related[i]>=0)
+     put('rangeType',related[i]>=0?'重点内的片段':'整招背景')
+   }
+   $('prev').disabled = i === 0
+   $('next').disabled = i === plan.segments.length-1
+   put('index','第 '+(i+1)+' / '+plan.segments.length+' 段')
+   put('range',spanText(s))
+   put('target',rateText(s))
+
+   const [from,to] = s.events
+   put('before','第 '+from.f+' 帧 '+from.name)
+   put('after',(s.wrap?'下一轮':'')+'第 '+to.f+' 帧 '+to.name)
+   put('why','本段考虑了'+s.why+'。')
+   const slow = fmt(s.actual_hz), fast = fmt(s.peak_hz)
+   put('actual',!plan.samples?'本段没有可用排程':slow===fast?'排程为每秒 '+slow+' 次':
+     '排程最低每秒 '+slow+' 次，峰值 '+fast+' 次')
+   $('actual').dataset.limited = String(s.actual_hz < s.hz*(1-1e-9))
+   const selected = []
+   for (const [key,name] of [['keyframes','关键姿势'],['breakdowns','过渡姿势'],['holds','保持姿势']]) {
+     const frames = plan[key].filter(f => f>=s.start && f<=s.end)
+     if (frames.length) selected.push(make('span',name+'　'+frames.join('、')+' 帧'))
+   }
+   $('counts').replaceChildren(...selected)
+   draw()
+ }
+ function draw() {
+   if (!plan || !plan.segments.length) return
+   const root = $('timeline'), w = root.clientWidth
+   if (w < 20) return
+   const width = w-12
+   const x = f => 6+fraction(f)*width
+   const ns = 'http://www.w3.org/2000/svg'
+   const output = document.createDocumentFragment()
+   function svg(tag,attr,text) {
+     const el = document.createElementNS(ns,tag)
+     for (const [key,val] of Object.entries(attr)) el.setAttribute(key,val)
+     if (text != null) el.textContent = text
+     output.append(el)
+   }
+   function line(x1,y1,x2,y2,stroke,thick=1) {
+     svg('line',{x1,y1,x2,y2,stroke,'stroke-width':thick})
+   }
+   function label(cx,cy,text,fill,anchor='middle',bold=false) {
+     svg('text',{x:cx,y:cy,fill,'font-family':'Consolas, Microsoft YaHei, sans-serif',
+       'font-size':12,'font-weight':bold?700:400,'text-anchor':anchor},text)
+   }
+   const [a,b] = spans[section].map(t => 6+t*width)
+   if (local) for (const [from,to] of focusRanges) {
+     const l = x(from), r = x(to)
+     svg('rect',{x:l,y:1,width:Math.max(1,r-l),height:128,fill:'#274957'})
+     line(l,-1,r,-1,'#ffc184',3)
+   }
+   svg('rect',{x:a,y:1,width:Math.max(1,b-a),height:128,rx:3,fill:'#28505a'})
+   for (const y of [19,56,129]) line(6,y,w-6,y,'#55717b')
+   plan.segments.forEach((s,i) => {
+     const [l,r] = spans[i].map(t => 6+t*width)
+     const active = section === i
+     if (i>0) svg('line',{x1:l,x2:l,y1:2,y2:129,stroke:'#6c8c93','stroke-dasharray':'3 4'})
+     const h = scale > 0 ? s.hz/scale*45 : 0
+     const gap = Math.min(2,(r-l)/8)
+     svg('rect',{x:l+gap,y:129-h,width:Math.max(0,r-l-2*gap),height:h,rx:2,fill:active?'#91ecda':'#52888d'})
+     const text = fmt(s.hz)+' 次'
+     if (r-l > fmt(s.hz).length*7+23) {
+       const inside = h >= 22
+       label((l+r)/2,inside?129-h/2+4:123-h,text,inside&&active?'#123e43':'#f3ffff','middle',true)
+     }
+   })
+   line(a,2,b,2,'#92efdc',2)
+   for (const boundary of [a,b]) line(boundary,2,boundary,129,'#8edfd2',1)
+   // Put neighboring poses on separate lanes. Very dense groups get one short
+   // mark covering their actual extent. All individual frames stay in the list.
+   function markers(frames,y,key) {
+     const color = key ? '#92efdc' : '#ffc184'
+     const points = frames.map(x), groups = []
+     for (const px of points) {
+       const group = groups[groups.length-1]
+       if (group && px-group[group.length-1] < 10.5) group.push(px)
+       else groups.push([px])
+     }
+     for (const group of groups) {
+       const crowded = group.some((px,i) => i>=3 && px-group[i-3]<10.5)
+       if (crowded) {
+         const first=group[0],last=group[group.length-1]
+         line(first,y,last,y,color,4)
+         line(first,y-5,first,y+5,color,2)
+         line(last,y-5,last,y+5,color,2)
+         continue
+       }
+       const offsets = group.length===1 ? [0] : group.length===2 ? [-5.5,5.5] : [0,11,-11]
+       group.forEach((px,j) => {
+         const cy=y+offsets[j%offsets.length]
+         if (key) svg('path',{d:'M '+px+' '+(cy-5.2)+' l 5.2 5.2 -5.2 5.2 -5.2 -5.2 Z',fill:color})
+         else svg('circle',{cx:px,cy,r:3.7,fill:'#163b47',stroke:color,'stroke-width':2})
+       })
+     }
+   }
+   markers(plan.keyframes,19,true)
+   markers(plan.breakdowns,56,false)
+   const start=plan.segments[0].start, end=plan.segments[plan.segments.length-1].end
+   const caption = f => fmt(f)+' 帧'
+   const captionWidth = f => fmt(f).length*7+18
+   const tick = (frame,anchor) => {
+     const px=x(frame)
+     line(px,130,px,135,'#819ba2')
+     label(px,151,caption(frame),'#c3d9dc',anchor)
+   }
+   if (start===end) tick(start,'middle')
+   else if (captionWidth(start)+captionWidth(end)+12 > width) {
+     label(w/2,151,'帧号见下方','#c3d9dc')
+   } else {
+     tick(start,'start')
+     tick(end,'end')
+     let edge=6+captionWidth(start)
+     const limit=w-6-captionWidth(end)
+     for (const s of plan.segments.slice(1)) {
+       const px=x(s.start), half=captionWidth(s.start)/2
+       if (px-half < edge+13 || px+half > limit-13) continue
+       tick(s.start,'middle')
+       edge=px+half
+     }
+   }
+   root.replaceChildren(output)
+ }
+ $('prev').addEventListener('click',() => showSegment(section-1))
+ $('next').addEventListener('click',() => showSegment(section+1))
+ $('segments').addEventListener('keydown',e => {
+   const focus = Number(e.target.dataset.segment)
+   const target = {ArrowLeft:focus-1,ArrowRight:focus+1,Home:0,End:plan.segments.length-1}[e.key]
+   if (target == null) return
+   e.preventDefault()
+   if (plan.segments[target]) {
+     showSegment(target)
+     $('segments').children[target].focus({preventScroll:true})
+   }
+ })
+
+ if (scope) {
+   $('steps').replaceChildren(...steps.map(step => make('li',step)))
+   $('workflow').hidden = !steps.length
+   if (!data[0].segments) {
+     const q=data[0]
+     put('action',scope==='selection'?'所选画面排程':scope==='preview'?'图集预览排程':'图集排程')
+     put('description','本次选中 '+q.requested+' 项，已复用 '+q.reused+' 项。首轮计划新增 '+q.images+' 张图，另有 '+q.layouts+' 项只需排版。')
+     document.querySelector('footer').textContent=(q.missing?'还需核对 '+q.missing+' 项排版来源。':'')+'本次计划没有动作时间轴。'
+     return
+   }
+   $('sheet').classList.add('prepared')
+   $('whole').append($('samples'))
+ }
+ if (data.length>1) {
+   $('cases').hidden = false
+   data.forEach((entry,i) => {button($('cases'),'case',i,showCase).textContent=entry.name})
+ }
+ $('sheet').hidden = false
+ showCase(Math.max(0,data.findIndex(item => item.focus)))
+ new ResizeObserver(draw).observe($('timeline'))
+})()
+</script>
+</body>
+</html>

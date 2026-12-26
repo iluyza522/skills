@@ -1,0 +1,26 @@
+{
+  "id": "BLINK",
+  "name": "注视中眨一次眼",
+  "kind": "detail",
+  "invariants": "双眼始终看向同一远点，镜头固定，头、眉和嘴不随动。",
+  "motion": {
+    "intent": "保持注意力，只自然地眨一次眼。",
+    "setup": "按两秒区间试排，第 48 帧为结束边界。",
+    "fps": 24,
+    "anchors": ["03"],
+    "checks": [
+      {"name":"视线连续","from":"01","through":"05","basis":"目光始终停在同一远点","failure":"睁眼后瞳孔跳位或眉毛跟着挑起","design":"锁视线和眉峰，单独控制眼睑","test":"对齐内外眼角，叠看前后瞳孔和眉峰，原速看一次"},
+      {"name":"眼睑贴合","from":"02","through":"04","basis":"上睑沿眼球表面滑动","failure":"闭合露白，过渡时睫毛穿进眼球","design":"上睑沿弧线领动，下睑只略抬，回程稍慢","test":"靠近闭合时看睑缘和睫毛，侧面核实表面间隙"}
+    ]
+  },
+  "events": [
+    {"id":"01","name":"睁眼注视","f":0,"pose":"双眼放松看远点","drive":"视线定住",
+      "staging":{"basis":"自然注视","show":"眼白分布和瞳孔位置","build":"保留上睑对虹膜的覆盖","avoid":"起势瞪眼"}},
+    {"id":"02","name":"准备闭眼","f":24,"incoming":["hold"],"staging":{"avoid":"提前眯眼"}},
+    {"id":"03","name":"双睑合拢","f":26,"changes":["extreme"],"incoming":["fast","arc"],"pose":"上下睑刚好合拢","drive":"上睑包住眼球，下睑轻托",
+      "staging":{"basis":"眨眼最低点","show":"上睑弧线完整","build":"沿球面合拢","avoid":"挤眼或露白"}},
+    {"id":"04","name":"睁眼复位","f":29,"changes":["stop"],"incoming":["arc"],"pose":"恢复原眼裂","drive":"上睑回升并减速",
+      "staging":{"basis":"重新看见远点","show":"瞳孔位置与起姿一致","build":"回到起始眼睑弧线","avoid":"眼皮过冲"}},
+    {"id":"05","name":"继续看远处","f":48,"incoming":["hold"],"staging":{"avoid":"重复眨眼"}}
+  ]
+}
